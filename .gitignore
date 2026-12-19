@@ -1,0 +1,15 @@
+/build/
+/dist/
+CMakeFiles/
+CMakeCache.txt
+CMakeUserPresets.json
+*.o
+*.obj
+*.a
+*.lib
+*.exe
+*.dll
+*.dll.a
+*.so
+*.so.*
+__pycache__/

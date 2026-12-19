@@ -1,0 +1,540 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-17",
+  "baseline": {
+    "repo_heads": {
+      "quirewise-jxl": "712f196bc4d4dd9280d7bb394e24cb6f29613474"
+    },
+    "toolchain": "Windows x64; MSYS2 gcc 15.2.0; Zig CC 0.17.1; CMake 3.29.2; Ninja 1.12.0; Python 3.14.8",
+    "method": "Functional baseline 712f196 (independent verification: functional pass for the supported subset). Rework commits add the extension backlog, this matrix file, release tooling, LF normalization and deterministic release archives without changing codec source behavior; re-verified 2026-12-17. Evidence commands are repository-relative; full local verification logs are kept as release verification records outside the released sources."
+  },
+  "entries": [
+    {
+      "format": "jxl",
+      "owner_repo": "quirewise-jxl",
+      "card": "quirewise-jxl",
+      "probe": {
+        "status": "已实现并实测",
+        "note": "裸码流 FF 0A 与 JXL 容器（JXL 签名盒、ftyp、jxll、jxlc、jxlp）探测；jxlc/jxlp 结构校验。"
+      },
+      "parse": {
+        "status": "已实现并实测",
+        "note": "SizeHeader、ImageMetadata、ColourEncoding、FrameHeader、容器盒与 jxlc/jxlp 负载解析；inspect 报告尺寸/位深/通道/alpha/xyb/modular/container/level/orientation/decodable；元数据盒内容仅跳过不解释。"
+      },
+      "decode": {
+        "status": "已实现并实测",
+        "note": "无损 Modular 单组子集：ANS/prefix 熵束、全局 MA 树（属性 0-7、9-14；predictor 0,1,2,4,5,7,8,9）、RCT 0/26、8/16 位 RGB/GRAY。VarDCT/有损、Alpha、动画、多组等明确 UNSUPPORTED；10/12 位路径存在但未实测；详细边界见 docs/capabilities.md 与 extension_backlog。"
+      },
+      "encode": {
+        "status": "已实现并实测",
+        "note": "无损 Modular 编码：RGB8/GRAY8/RGB16/GRAY16、单组 ≤1024/边、predictor 5、无变换、自适应 ANS 残差直方图；输出裸码流。9 组自产流经 ffmpeg/libjxl 离线解码逐字节一致；编码器不支持容器/有损/Alpha/10-12 位/多组/动画。"
+      },
+      "animation": {
+        "status": "不支持",
+        "note": "JXL 动画帧（animation header、duration/timecode、帧混合与参考帧、预览帧、jxli 索引）未实现；decode 明确拒绝，编码不写动画。见扩展清单 X05。"
+      },
+      "multipage": {
+        "status": "不支持",
+        "note": "JPEG XL 没有多页文档模型（N/A）；按能力矩阵 schema 的五态记 不支持。其帧用于动画/图层/参考，不是分页；动画帧未支持（见 X05），本项不列入扩展清单。"
+      },
+      "partial_support": {
+        "bit_depth": "8 位、16 位整数实测（原生输出）；10/12 位解码路径已实现但未实测；编码仅 8/16 位；浮点与 1-7/17-31 位整数不支持。",
+        "subsampling": "仅全分辨率 4:4:4 RGB 或单通道灰度；色度子采样/YCbCr 不支持。",
+        "subsets": "仅无损 Modular 单组（GlobalModular）单 pass；VarDCT/有损、Alpha/额外通道、Palette/Squeeze、RCT≠{0,26}、weighted/未验证 predictor/属性、LZ77、loop filter、裁剪/混合、方向≠1、ICC 不支持或未验。",
+        "limits": "解码 ≤4096 像素/边、输出 ≤128 MiB；编码 ≤1024 像素/边（单组）；裸码流输出、无容器写出；见 docs/capabilities.md 后续扩展清单。",
+        "layers": "不支持（JXL 图层/帧未实现）",
+        "frame_index": "不支持（无动画/多帧接口）"
+      },
+      "overall_status": "已实现并实测",
+      "evidence": {
+        "test_name": "quirewise_jxl_decode_test; quirewise_jxl_encode_test; quirewise_jxl_fuzz_smoke; quirewise_jxl_tool",
+        "sample_sha256": [
+          "b1bf2e31ad57be4316e6a29a9efe9339c4ad84441821a6444a38e11f994696a7",
+          "1658ecffc1b046d796b1bd28f22727292252249cb0886d932f470b43392fc672",
+          "29bb1e3470094a75ba894c84eea9ce60291768f50eb9023a8af4be5ba8dfdd77",
+          "29c9ea617b91d5f9e222cfdbb5c640548878b1643a6cbf930fdc951d24a633bb"
+        ],
+        "command": "ctest --test-dir build --output-on-failure (static/shared/Zig CC builds; 4/4 each); python tools/verify_external.py --repo <clone> --tool <jxltool> --work <dir>",
+        "date": "2026-12-17",
+        "exit_code": 0,
+        "log_path": "tests/data/PROVENANCE.md"
+      },
+      "known_gaps": [
+        "VarDCT/有损、Alpha/额外通道、动画/预览、多组/多 pass、裁剪/混合、方向≠1、loop filter、ICC 不支持（明确拒绝）",
+        "weighted predictor(6)、predictor 10-13、MA 属性 8/15+、Palette/Squeeze、RCT≠{0,26}、LZ77 不支持（明确拒绝）",
+        "10/12 位解码未实测；无独立 libjxl 16 位/10/12 位输入样本；编码不支持 10/12 位",
+        "编码侧仅裸无损码流；无容器/有损/Alpha/多组/动画输出；压缩率朴素",
+        "Linux/macOS/MSVC 实机与真实 clang-18 cleanliness 未跑（未验）；CI 工作流已配置",
+        "无占位实现；旧 Image 编码占位已由真实编码器替换；旧 Image 解码实现保留至下游 Image 集成接入复验"
+      ],
+      "extension_backlog": [
+        {
+          "id": "X01",
+          "priority": "P1",
+          "standard": "ISO/IEC 18181-1 Annex I/J/K (VarDCT, XYB, DCT, quantisation, LF/DC groups)",
+          "bit_depth_tool": "8/10/12-bit decode; core codec",
+          "item": "VarDCT 有损解码：XYB 变换、DCT、量化/自适应量化、去块/CDEF/loop restoration、LF 帧/DC 组、色度子采样",
+          "status": "不支持",
+          "notes": "当前仅无损 Modular；VarDCT 流明确返回 UNSUPPORTED"
+        },
+        {
+          "id": "X02",
+          "priority": "P1",
+          "standard": "ISO/IEC 18181-1 Annex I/J/K (VarDCT encoding, XYB)",
+          "bit_depth_tool": "lossy encode; encoder",
+          "item": "VarDCT 有损编码与质量/距离/速度控制（XYB、量化、码率控制、渐进/多 pass）",
+          "status": "不支持",
+          "notes": "编码器仅无损 Modular；无占位或伪有损路径"
+        },
+        {
+          "id": "X03",
+          "priority": "P1",
+          "standard": "ISO/IEC 18181-1 LoopFilter / EPF (modular and VarDCT)",
+          "bit_depth_tool": "decode/encode; filter stage",
+          "item": "Loop filter（gab、EPF、sharpness/weights/sigma/custom、modular EPF sigma）解码与编码",
+          "status": "不支持",
+          "notes": "带过滤的帧（gab≠0 或 epf_iters>0）明确 UNSUPPORTED；无损编码器写 gab=0/epf=0"
+        },
+        {
+          "id": "X04",
+          "priority": "P1",
+          "standard": "ISO/IEC 18181-1 extra channels (ExtraChannelInfo)",
+          "bit_depth_tool": "8/16-bit alpha and extra channels; decode/encode",
+          "item": "Alpha 与额外通道：ExtraChannelInfo、associated/unassociated alpha、dim_shift、多额外通道、spot/CFA/depth/thermal",
+          "status": "不支持",
+          "notes": "extra_channels>0 明确 UNSUPPORTED；inspect 报告 alpha/extra_channels；无 RGBA 编码"
+        },
+        {
+          "id": "X05",
+          "priority": "P1",
+          "standard": "ISO/IEC 18181-1 animation/preview; 18181-2 jxli",
+          "bit_depth_tool": "multi-frame; decode/encode + container",
+          "item": "动画与预览：animation header、duration/timecode、帧混合/参考帧、预览帧、jxli 帧索引；动画编码",
+          "status": "不支持",
+          "notes": "animation/preview 标志明确 UNSUPPORTED；多页 N/A（非 JXL 分页模型）"
+        },
+        {
+          "id": "X06",
+          "priority": "P1",
+          "standard": "ISO/IEC 18181-1 group splitting / passes / LF frames / TOC permutation",
+          "bit_depth_tool": "large images; decode/encode",
+          "item": "多组/多 pass/渐进/LF 帧：任意 group_size_shift 分组、DC/LF 组、多 pass、TOC 置换、多 section 帧",
+          "status": "不支持",
+          "notes": "仅单组单 section；超出 128<<group_size_shift 的帧明确 UNSUPPORTED；编码 ≤1024/边"
+        },
+        {
+          "id": "X07",
+          "priority": "P1",
+          "standard": "ISO/IEC 18181-1 frame header (crop, blending, reference frames)",
+          "bit_depth_tool": "frame geometry; decode/encode",
+          "item": "帧裁剪/混合/参考帧：have_crop、blending_info/ec blending、save_as_reference、save_before_ct、多帧参考",
+          "status": "不支持",
+          "notes": "have_crop/net blend≠0/is_last=0 等明确 UNSUPPORTED；编码仅覆盖整图 replace 帧"
+        },
+        {
+          "id": "X08",
+          "priority": "P1",
+          "standard": "ISO/IEC 18181-1 ImageMetadata orientation / intrinsic size",
+          "bit_depth_tool": "display metadata; decode/encode",
+          "item": "方向 2–8（旋转/翻转/转置）与内在尺寸（intrinsic size）应用/写出",
+          "status": "不支持",
+          "notes": "orientation≠1 明确 UNSUPPORTED；intrinsic size 仅解析不应用；编码写 orientation=1"
+        },
+        {
+          "id": "X09",
+          "priority": "P1",
+          "standard": "ISO/IEC 18181-1 modular MA tree (H.4) and predictors (H.3)",
+          "bit_depth_tool": "context modelling; decode/encode",
+          "item": "MA 树与预测子完整覆盖：predictor 3/6/10–13、MA 属性 8/15+、weighted predictor 参数、任意树与上下文映射",
+          "status": "不支持",
+          "notes": "当前白名单：属性 0–7/9–14，predictor 0,1,2,4,5,7,8,9；其余明确 UNSUPPORTED；编码仅单叶 predictor 5"
+        },
+        {
+          "id": "X10",
+          "priority": "P1",
+          "standard": "ISO/IEC 18181-1 modular transforms (Palette, Squeeze, RCT)",
+          "bit_depth_tool": "colour decorrelation; decode/encode",
+          "item": "Palette、Squeeze 变换与 RCT 1–25/27–41（含排列/自定义变换）",
+          "status": "不支持",
+          "notes": "仅 RCT 0（恒等）与 26（独立样本实测）；其余明确 UNSUPPORTED；编码不使用 RCT"
+        },
+        {
+          "id": "X11",
+          "priority": "P1",
+          "standard": "ISO/IEC 18181-1 colour encoding, ICC, tone mapping",
+          "bit_depth_tool": "colour management; decode/encode",
+          "item": "ICC profile（want_icc）、非 sRGB primaries/white point/transfer、XYB colour space、tone mapping 应用与写出",
+          "status": "不支持",
+          "notes": "want_icc 或 XYB colour space 明确 UNSUPPORTED；仅 sRGB RGB 与灰度（D65/BT.709）编码；tone mapping 仅跳过"
+        },
+        {
+          "id": "X12",
+          "priority": "P2",
+          "standard": "ISO/IEC 18181-1 lossless JPEG recompression; 18181-2 jbrd",
+          "bit_depth_tool": "JPEG reconstruction; container",
+          "item": "有损 JPEG 重压缩/重建（jbrd JPEG bitstream reconstruction data）",
+          "status": "不支持",
+          "notes": "jbrd 盒仅跳过；不重建原 JPEG 字节流"
+        },
+        {
+          "id": "X13",
+          "priority": "P2",
+          "standard": "ISO/IEC 18181-1 modular encoding / entropy coding",
+          "bit_depth_tool": "compression efficiency; encoder",
+          "item": "编码器压缩效率与上下文建模：MA 树学习、上下文聚类、RCT、Squeeze/Palette、LZ77、分组、多 predictor、直方图/打包优化",
+          "status": "不支持",
+          "notes": "当前编码器为单叶 predictor 5 + 单残差直方图；random 数据略膨胀；确定性优先"
+        },
+        {
+          "id": "X14",
+          "priority": "P2",
+          "standard": "ISO/IEC 18181-1 entropy bundle LZ77",
+          "bit_depth_tool": "entropy; decode/encode",
+          "item": "LZ77 符号流（熵束 LZ77 使能与拷贝解码/编码）",
+          "status": "不支持",
+          "notes": "lz77_enabled=1 明确 UNSUPPORTED；自产流与已知夹具均为 0"
+        },
+        {
+          "id": "X15",
+          "priority": "P2",
+          "standard": "ISO/IEC 18181-1 bit depth (BitDepth)",
+          "bit_depth_tool": "1–31 integer, 16/24/32 float; decode/encode",
+          "item": "位深完整覆盖：10/12 位编码与实测、1–7/17–31 位整数、16/24/32 位浮点（exponent bits）",
+          "status": "不支持/未验",
+          "notes": "解码接受 8–16 位整数（10/12 位路径未实测）；编码仅 8/16 位；浮点/其它位深明确 UNSUPPORTED"
+        },
+        {
+          "id": "X16",
+          "priority": "P2",
+          "standard": "ISO/IEC 18181-2 container boxes and levels",
+          "bit_depth_tool": "metadata/container; decode/encode",
+          "item": "容器/元数据完整语义：Exif/xml/jumb/brob/jxli/jbrd 解析与写出、jxll level 5/10 约束、uuid、未知盒策略、元数据保留",
+          "status": "不支持",
+          "notes": "当前仅校验结构并跳过元数据盒；不解释/不解压 brob；只写裸码流；jxll 仅记录"
+        },
+        {
+          "id": "X17",
+          "priority": "P2",
+          "standard": "ISO/IEC 18181-2 jxlc/jxlp/jxll/ftyp writer",
+          "bit_depth_tool": "container output; encoder",
+          "item": "编码侧容器输出：jxlc/jxlp/jxll/ftyp 写出、元数据写出、多帧容器",
+          "status": "不支持",
+          "notes": "qwjxl_encode 仅输出裸码流；容器写出可由调用方按规范包装（本仓测试夹具即如此），库不提供 API"
+        },
+        {
+          "id": "X18",
+          "priority": "P2",
+          "standard": "ISO/IEC 18181-1 colour/channel output modes",
+          "bit_depth_tool": "YCbCr/CMYK/XYB, subsampling, high-depth extra channels; decode",
+          "item": "直接色彩/通道/高位深输出：YCbCr、CMYK、XYB 直接输出、色度子采样、浮点/16 位额外通道、原生 10/12 位封装 API",
+          "status": "不支持",
+          "notes": "当前输出 GRAY8/RGB8/GRAY16/RGB16；10/12 位存入 16 位样本；无 YCbCr/CMYK/XYB 输出"
+        },
+        {
+          "id": "X19",
+          "priority": "P2",
+          "standard": "API/ABI",
+          "bit_depth_tool": "streaming/random access/resource API",
+          "item": "流式/增量解码与编码、帧随机访问/seek、调用方分配器/内存预算/取消、多帧/动画对象",
+          "status": "不支持",
+          "notes": "当前 API 为整缓冲输入/输出 + malloc 所有权 + 固定资源上限；破坏性变更需 ABI 2"
+        },
+        {
+          "id": "X20",
+          "priority": "P2",
+          "standard": "Library tooling (jxltool) and encoder options",
+          "bit_depth_tool": "tooling; CLI",
+          "item": "编码器与工具选项：有损/质量/effort、Alpha、容器、10/12 位、分组；jxltool 原生 16 位/灰度输出、info JSON、批量、容器写出",
+          "status": "不支持",
+          "notes": "jxltool 提供 --version/probe/info/decode(RGB24)/encode(8/16 位 RGB/GRAY)；无编码质量选项"
+        },
+        {
+          "id": "X21",
+          "priority": "P3",
+          "standard": "Platform matrix / build",
+          "bit_depth_tool": "Linux/macOS/MSVC/ARM; CI",
+          "item": "平台实机验证：Linux GCC/Clang、macOS AppleClang、Windows MSVC、ARM/32-bit",
+          "status": "未验",
+          "notes": "本地仅 Windows x64 gcc 15.2.0 与 Zig CC 0.17.1；CI 工作流已配置但未在远端运行"
+        },
+        {
+          "id": "X22",
+          "priority": "P3",
+          "standard": "Verification",
+          "bit_depth_tool": "sanitizers/fuzz/perf",
+          "item": "内存/模糊/性能验证：ASan/LSan/UBSan、持续 fuzz、吞吐与峰值内存基准、极限尺寸/资源压力",
+          "status": "未验",
+          "notes": "已有确定性截断/变异 smoke 与边界测试；未运行 sanitizer 或性能基准"
+        },
+        {
+          "id": "X23",
+          "priority": "P3",
+          "standard": "Conformance / corpus",
+          "bit_depth_tool": "independent samples",
+          "item": "Conformance/语料扩展：更多独立 libjxl 16 位/10/12 位/Alpha/动画/容器样本与运行器映射；共享 conformance 语料条目扩展",
+          "status": "未验",
+          "notes": "当前共享 conformance 语料 1 条 + 自产 libjxl 灰度样本 + 5 个 unsupported 夹具；16 位独立输入未取得"
+        },
+        {
+          "id": "X24",
+          "priority": "P3",
+          "standard": "API/ABI",
+          "bit_depth_tool": "error/allocator/ABI",
+          "item": "API/ABI 增强：结构化错误详情、分配器钩子、取消/预算、ABI 2、可选语言绑定",
+          "status": "不支持",
+          "notes": "当前简单状态码 + malloc 所有权；ABI 1 保持"
+        },
+        {
+          "id": "X25",
+          "priority": "P3",
+          "standard": "Governance / release tooling",
+          "bit_depth_tool": "clang-18/quirewise-check/reproducible release",
+          "item": "治理/构建/发布工具链：真实 clang-18 cleanliness、quirewise-check 接入、跨平台 CI 实跑、可复现构建与签名发行",
+          "status": "未验",
+          "notes": "本地等效治理检查已执行；真实 clang-18 cleanliness/qw-check 未跑；发布归档已固定时间戳；PE 时间戳省略经 CMake 链接器能力探测（GCC MinGW --no-insert-timestamp / MSVC /Brepro 生效；Zig CC 自动省略）；同工具链重建可逐字节复现"
+        }
+      ]
+    }
+  ],
+  "extension_backlog": [
+    {
+      "id": "X01",
+      "priority": "P1",
+      "standard": "ISO/IEC 18181-1 Annex I/J/K (VarDCT, XYB, DCT, quantisation, LF/DC groups)",
+      "bit_depth_tool": "8/10/12-bit decode; core codec",
+      "item": "VarDCT 有损解码：XYB 变换、DCT、量化/自适应量化、去块/CDEF/loop restoration、LF 帧/DC 组、色度子采样",
+      "status": "不支持",
+      "notes": "当前仅无损 Modular；VarDCT 流明确返回 UNSUPPORTED"
+    },
+    {
+      "id": "X02",
+      "priority": "P1",
+      "standard": "ISO/IEC 18181-1 Annex I/J/K (VarDCT encoding, XYB)",
+      "bit_depth_tool": "lossy encode; encoder",
+      "item": "VarDCT 有损编码与质量/距离/速度控制（XYB、量化、码率控制、渐进/多 pass）",
+      "status": "不支持",
+      "notes": "编码器仅无损 Modular；无占位或伪有损路径"
+    },
+    {
+      "id": "X03",
+      "priority": "P1",
+      "standard": "ISO/IEC 18181-1 LoopFilter / EPF (modular and VarDCT)",
+      "bit_depth_tool": "decode/encode; filter stage",
+      "item": "Loop filter（gab、EPF、sharpness/weights/sigma/custom、modular EPF sigma）解码与编码",
+      "status": "不支持",
+      "notes": "带过滤的帧（gab≠0 或 epf_iters>0）明确 UNSUPPORTED；无损编码器写 gab=0/epf=0"
+    },
+    {
+      "id": "X04",
+      "priority": "P1",
+      "standard": "ISO/IEC 18181-1 extra channels (ExtraChannelInfo)",
+      "bit_depth_tool": "8/16-bit alpha and extra channels; decode/encode",
+      "item": "Alpha 与额外通道：ExtraChannelInfo、associated/unassociated alpha、dim_shift、多额外通道、spot/CFA/depth/thermal",
+      "status": "不支持",
+      "notes": "extra_channels>0 明确 UNSUPPORTED；inspect 报告 alpha/extra_channels；无 RGBA 编码"
+    },
+    {
+      "id": "X05",
+      "priority": "P1",
+      "standard": "ISO/IEC 18181-1 animation/preview; 18181-2 jxli",
+      "bit_depth_tool": "multi-frame; decode/encode + container",
+      "item": "动画与预览：animation header、duration/timecode、帧混合/参考帧、预览帧、jxli 帧索引；动画编码",
+      "status": "不支持",
+      "notes": "animation/preview 标志明确 UNSUPPORTED；多页 N/A（非 JXL 分页模型）"
+    },
+    {
+      "id": "X06",
+      "priority": "P1",
+      "standard": "ISO/IEC 18181-1 group splitting / passes / LF frames / TOC permutation",
+      "bit_depth_tool": "large images; decode/encode",
+      "item": "多组/多 pass/渐进/LF 帧：任意 group_size_shift 分组、DC/LF 组、多 pass、TOC 置换、多 section 帧",
+      "status": "不支持",
+      "notes": "仅单组单 section；超出 128<<group_size_shift 的帧明确 UNSUPPORTED；编码 ≤1024/边"
+    },
+    {
+      "id": "X07",
+      "priority": "P1",
+      "standard": "ISO/IEC 18181-1 frame header (crop, blending, reference frames)",
+      "bit_depth_tool": "frame geometry; decode/encode",
+      "item": "帧裁剪/混合/参考帧：have_crop、blending_info/ec blending、save_as_reference、save_before_ct、多帧参考",
+      "status": "不支持",
+      "notes": "have_crop/net blend≠0/is_last=0 等明确 UNSUPPORTED；编码仅覆盖整图 replace 帧"
+    },
+    {
+      "id": "X08",
+      "priority": "P1",
+      "standard": "ISO/IEC 18181-1 ImageMetadata orientation / intrinsic size",
+      "bit_depth_tool": "display metadata; decode/encode",
+      "item": "方向 2–8（旋转/翻转/转置）与内在尺寸（intrinsic size）应用/写出",
+      "status": "不支持",
+      "notes": "orientation≠1 明确 UNSUPPORTED；intrinsic size 仅解析不应用；编码写 orientation=1"
+    },
+    {
+      "id": "X09",
+      "priority": "P1",
+      "standard": "ISO/IEC 18181-1 modular MA tree (H.4) and predictors (H.3)",
+      "bit_depth_tool": "context modelling; decode/encode",
+      "item": "MA 树与预测子完整覆盖：predictor 3/6/10–13、MA 属性 8/15+、weighted predictor 参数、任意树与上下文映射",
+      "status": "不支持",
+      "notes": "当前白名单：属性 0–7/9–14，predictor 0,1,2,4,5,7,8,9；其余明确 UNSUPPORTED；编码仅单叶 predictor 5"
+    },
+    {
+      "id": "X10",
+      "priority": "P1",
+      "standard": "ISO/IEC 18181-1 modular transforms (Palette, Squeeze, RCT)",
+      "bit_depth_tool": "colour decorrelation; decode/encode",
+      "item": "Palette、Squeeze 变换与 RCT 1–25/27–41（含排列/自定义变换）",
+      "status": "不支持",
+      "notes": "仅 RCT 0（恒等）与 26（独立样本实测）；其余明确 UNSUPPORTED；编码不使用 RCT"
+    },
+    {
+      "id": "X11",
+      "priority": "P1",
+      "standard": "ISO/IEC 18181-1 colour encoding, ICC, tone mapping",
+      "bit_depth_tool": "colour management; decode/encode",
+      "item": "ICC profile（want_icc）、非 sRGB primaries/white point/transfer、XYB colour space、tone mapping 应用与写出",
+      "status": "不支持",
+      "notes": "want_icc 或 XYB colour space 明确 UNSUPPORTED；仅 sRGB RGB 与灰度（D65/BT.709）编码；tone mapping 仅跳过"
+    },
+    {
+      "id": "X12",
+      "priority": "P2",
+      "standard": "ISO/IEC 18181-1 lossless JPEG recompression; 18181-2 jbrd",
+      "bit_depth_tool": "JPEG reconstruction; container",
+      "item": "有损 JPEG 重压缩/重建（jbrd JPEG bitstream reconstruction data）",
+      "status": "不支持",
+      "notes": "jbrd 盒仅跳过；不重建原 JPEG 字节流"
+    },
+    {
+      "id": "X13",
+      "priority": "P2",
+      "standard": "ISO/IEC 18181-1 modular encoding / entropy coding",
+      "bit_depth_tool": "compression efficiency; encoder",
+      "item": "编码器压缩效率与上下文建模：MA 树学习、上下文聚类、RCT、Squeeze/Palette、LZ77、分组、多 predictor、直方图/打包优化",
+      "status": "不支持",
+      "notes": "当前编码器为单叶 predictor 5 + 单残差直方图；random 数据略膨胀；确定性优先"
+    },
+    {
+      "id": "X14",
+      "priority": "P2",
+      "standard": "ISO/IEC 18181-1 entropy bundle LZ77",
+      "bit_depth_tool": "entropy; decode/encode",
+      "item": "LZ77 符号流（熵束 LZ77 使能与拷贝解码/编码）",
+      "status": "不支持",
+      "notes": "lz77_enabled=1 明确 UNSUPPORTED；自产流与已知夹具均为 0"
+    },
+    {
+      "id": "X15",
+      "priority": "P2",
+      "standard": "ISO/IEC 18181-1 bit depth (BitDepth)",
+      "bit_depth_tool": "1–31 integer, 16/24/32 float; decode/encode",
+      "item": "位深完整覆盖：10/12 位编码与实测、1–7/17–31 位整数、16/24/32 位浮点（exponent bits）",
+      "status": "不支持/未验",
+      "notes": "解码接受 8–16 位整数（10/12 位路径未实测）；编码仅 8/16 位；浮点/其它位深明确 UNSUPPORTED"
+    },
+    {
+      "id": "X16",
+      "priority": "P2",
+      "standard": "ISO/IEC 18181-2 container boxes and levels",
+      "bit_depth_tool": "metadata/container; decode/encode",
+      "item": "容器/元数据完整语义：Exif/xml/jumb/brob/jxli/jbrd 解析与写出、jxll level 5/10 约束、uuid、未知盒策略、元数据保留",
+      "status": "不支持",
+      "notes": "当前仅校验结构并跳过元数据盒；不解释/不解压 brob；只写裸码流；jxll 仅记录"
+    },
+    {
+      "id": "X17",
+      "priority": "P2",
+      "standard": "ISO/IEC 18181-2 jxlc/jxlp/jxll/ftyp writer",
+      "bit_depth_tool": "container output; encoder",
+      "item": "编码侧容器输出：jxlc/jxlp/jxll/ftyp 写出、元数据写出、多帧容器",
+      "status": "不支持",
+      "notes": "qwjxl_encode 仅输出裸码流；容器写出可由调用方按规范包装（本仓测试夹具即如此），库不提供 API"
+    },
+    {
+      "id": "X18",
+      "priority": "P2",
+      "standard": "ISO/IEC 18181-1 colour/channel output modes",
+      "bit_depth_tool": "YCbCr/CMYK/XYB, subsampling, high-depth extra channels; decode",
+      "item": "直接色彩/通道/高位深输出：YCbCr、CMYK、XYB 直接输出、色度子采样、浮点/16 位额外通道、原生 10/12 位封装 API",
+      "status": "不支持",
+      "notes": "当前输出 GRAY8/RGB8/GRAY16/RGB16；10/12 位存入 16 位样本；无 YCbCr/CMYK/XYB 输出"
+    },
+    {
+      "id": "X19",
+      "priority": "P2",
+      "standard": "API/ABI",
+      "bit_depth_tool": "streaming/random access/resource API",
+      "item": "流式/增量解码与编码、帧随机访问/seek、调用方分配器/内存预算/取消、多帧/动画对象",
+      "status": "不支持",
+      "notes": "当前 API 为整缓冲输入/输出 + malloc 所有权 + 固定资源上限；破坏性变更需 ABI 2"
+    },
+    {
+      "id": "X20",
+      "priority": "P2",
+      "standard": "Library tooling (jxltool) and encoder options",
+      "bit_depth_tool": "tooling; CLI",
+      "item": "编码器与工具选项：有损/质量/effort、Alpha、容器、10/12 位、分组；jxltool 原生 16 位/灰度输出、info JSON、批量、容器写出",
+      "status": "不支持",
+      "notes": "jxltool 提供 --version/probe/info/decode(RGB24)/encode(8/16 位 RGB/GRAY)；无编码质量选项"
+    },
+    {
+      "id": "X21",
+      "priority": "P3",
+      "standard": "Platform matrix / build",
+      "bit_depth_tool": "Linux/macOS/MSVC/ARM; CI",
+      "item": "平台实机验证：Linux GCC/Clang、macOS AppleClang、Windows MSVC、ARM/32-bit",
+      "status": "未验",
+      "notes": "本地仅 Windows x64 gcc 15.2.0 与 Zig CC 0.17.1；CI 工作流已配置但未在远端运行"
+    },
+    {
+      "id": "X22",
+      "priority": "P3",
+      "standard": "Verification",
+      "bit_depth_tool": "sanitizers/fuzz/perf",
+      "item": "内存/模糊/性能验证：ASan/LSan/UBSan、持续 fuzz、吞吐与峰值内存基准、极限尺寸/资源压力",
+      "status": "未验",
+      "notes": "已有确定性截断/变异 smoke 与边界测试；未运行 sanitizer 或性能基准"
+    },
+    {
+      "id": "X23",
+      "priority": "P3",
+      "standard": "Conformance / corpus",
+      "bit_depth_tool": "independent samples",
+      "item": "Conformance/语料扩展：更多独立 libjxl 16 位/10/12 位/Alpha/动画/容器样本与运行器映射；共享 conformance 语料条目扩展",
+      "status": "未验",
+      "notes": "当前共享 conformance 语料 1 条 + 自产 libjxl 灰度样本 + 5 个 unsupported 夹具；16 位独立输入未取得"
+    },
+    {
+      "id": "X24",
+      "priority": "P3",
+      "standard": "API/ABI",
+      "bit_depth_tool": "error/allocator/ABI",
+      "item": "API/ABI 增强：结构化错误详情、分配器钩子、取消/预算、ABI 2、可选语言绑定",
+      "status": "不支持",
+      "notes": "当前简单状态码 + malloc 所有权；ABI 1 保持"
+    },
+    {
+      "id": "X25",
+      "priority": "P3",
+      "standard": "Governance / release tooling",
+      "bit_depth_tool": "clang-18/quirewise-check/reproducible release",
+      "item": "治理/构建/发布工具链：真实 clang-18 cleanliness、quirewise-check 接入、跨平台 CI 实跑、可复现构建与签名发行",
+      "status": "未验",
+      "notes": "本地等效治理检查已执行；真实 clang-18 cleanliness/qw-check 未跑；发布归档已固定时间戳；PE 时间戳省略经 CMake 链接器能力探测（GCC MinGW --no-insert-timestamp / MSVC /Brepro 生效；Zig CC 自动省略）；同工具链重建可逐字节复现"
+    }
+  ],
+  "extension_backlog_count": 25,
+  "extension_backlog_policy": {
+    "statement": "以下未支持标准特性保留为后续扩展清单；均不计为已支持，不存在占位成功路径，也不构成发布日期承诺。只有实现、测试并取得证据后才从清单移出并更新矩阵。",
+    "priorities": {
+      "P1": "核心标准/常见集成缺口",
+      "P2": "标准覆盖、编解码能力与工具增强",
+      "P3": "平台、验证、性能、治理与发行"
+    },
+    "not_in_backlog": {
+      "multipage": "N/A：JPEG XL 无多页文档模型；帧/动画不是分页（动画见 X05）。",
+      "placeholder": "无占位实现；旧 Image 编码占位已由真实无损编码器替换。",
+      "supported_subset": "无损 Modular 单组子集与真实无损编码已实现并实测，不列入扩展清单；详见 docs/capabilities.md。"
+    }
+  }
+}

@@ -1,0 +1,218 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+        shared: [OFF, ON]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=${{ matrix.cc }} \
+            -DQUIREWISE_JXL_BUILD_SHARED=${{ matrix.shared }} \
+            -DBUILD_TESTING=ON
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Test
+        run: ctest --no-tests=error --test-dir build --output-on-failure
+
+      - name: Install and consume
+        run: |
+          cmake --install build --prefix "$PWD/install"
+          mkdir -p consumer
+          cat > consumer/CMakeLists.txt <<'EOF'
+          cmake_minimum_required(VERSION 3.21)
+          project(consumer C)
+          set(CMAKE_C_STANDARD 11)
+          find_package(QuirewiseJxl 0.9 CONFIG REQUIRED)
+          add_executable(consumer main.c)
+          target_link_libraries(consumer PRIVATE Quirewise::Jxl)
+          EOF
+          cat > consumer/main.c <<'EOF'
+          #include "quirewise/jxl/jxl.h"
+          #include <stdio.h>
+          #include <stdlib.h>
+          int main(int argc, char **argv) {
+              FILE *f;
+              long n;
+              unsigned char *data;
+              QwJxlInfo info;
+              QwJxlImage image;
+              if (argc != 2) return 2;
+              f = fopen(argv[1], "rb");
+              if (!f) return 3;
+              fseek(f, 0, SEEK_END);
+              n = ftell(f);
+              fseek(f, 0, SEEK_SET);
+              data = (unsigned char *)malloc((size_t)n);
+              if (!data || fread(data, 1, (size_t)n, f) != (size_t)n) return 4;
+              fclose(f);
+              if (qwjxl_probe(data, (size_t)n) != 1) return 5;
+              if (qwjxl_inspect(data, (size_t)n, &info) != QWJXL_OK) return 6;
+              if (qwjxl_decode(data, (size_t)n, &image) != QWJXL_OK) return 7;
+              printf("consumer ok: %ux%u abi=%u\n", info.width, info.height,
+                     (unsigned)qwjxl_abi_version());
+              qwjxl_image_free(&image);
+              free(data);
+              return 0;
+          }
+          EOF
+          cmake -S consumer -B consumer/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$PWD/install"
+          cmake --build consumer/build
+          export LD_LIBRARY_PATH="$PWD/install/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          ./consumer/build/consumer tests/data/ci/image/jxl_lossless_32x24.jxl
+
+  macos:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shared: [OFF, ON]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install build tools
+        run: brew install ninja
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DQUIREWISE_JXL_BUILD_SHARED=${{ matrix.shared }} \
+            -DBUILD_TESTING=ON
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Test
+        run: ctest --no-tests=error --test-dir build --output-on-failure
+
+      - name: Install and consume
+        run: |
+          cmake --install build --prefix "$PWD/install"
+          mkdir -p consumer
+          cat > consumer/CMakeLists.txt <<'EOF'
+          cmake_minimum_required(VERSION 3.21)
+          project(consumer C)
+          set(CMAKE_C_STANDARD 11)
+          find_package(QuirewiseJxl 0.9 CONFIG REQUIRED)
+          add_executable(consumer main.c)
+          target_link_libraries(consumer PRIVATE Quirewise::Jxl)
+          EOF
+          cat > consumer/main.c <<'EOF'
+          #include "quirewise/jxl/jxl.h"
+          int main(void) { return qwjxl_abi_version() == QWJXL_ABI_VERSION ? 0 : 1; }
+          EOF
+          cmake -S consumer -B consumer/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$PWD/install"
+          cmake --build consumer/build
+          export DYLD_LIBRARY_PATH="$PWD/install/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
+          ./consumer/build/consumer
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shared: [OFF, ON]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release `
+            -DQUIREWISE_JXL_BUILD_SHARED=${{ matrix.shared }} `
+            -DBUILD_TESTING=ON
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Test
+        run: ctest --no-tests=error --test-dir build -C Release --output-on-failure
+
+      - name: Install and consume
+        shell: pwsh
+        run: |
+          cmake --install build --config Release --prefix "$PWD/install"
+          New-Item -ItemType Directory -Force -Path consumer | Out-Null
+          @'
+          cmake_minimum_required(VERSION 3.21)
+          project(consumer C)
+          set(CMAKE_C_STANDARD 11)
+          find_package(QuirewiseJxl 0.9 CONFIG REQUIRED)
+          add_executable(consumer main.c)
+          target_link_libraries(consumer PRIVATE Quirewise::Jxl)
+          '@ | Set-Content -Encoding utf8 consumer/CMakeLists.txt
+          @'
+          #include "quirewise/jxl/jxl.h"
+          #include <stdio.h>
+          int main(int argc, char **argv) {
+              FILE *f;
+              long n;
+              unsigned char *data;
+              QwJxlImage image;
+              QwJxlInfo info;
+              if (argc != 2) return 2;
+              f = fopen(argv[1], "rb");
+              if (!f) return 3;
+              fseek(f, 0, SEEK_END);
+              n = ftell(f);
+              fseek(f, 0, SEEK_SET);
+              data = (unsigned char *)malloc((size_t)n);
+              if (!data || fread(data, 1, (size_t)n, f) != (size_t)n) return 4;
+              fclose(f);
+              if (qwjxl_probe(data, (size_t)n) != 1) return 5;
+              if (qwjxl_inspect(data, (size_t)n, &info) != QWJXL_OK) return 6;
+              if (qwjxl_decode(data, (size_t)n, &image) != QWJXL_OK) return 7;
+              printf("consumer ok: %ux%u abi=%u\n", info.width, info.height,
+                     (unsigned)qwjxl_abi_version());
+              qwjxl_image_free(&image);
+              free(data);
+              return 0;
+          }
+          '@ | Set-Content -Encoding utf8 consumer/main.c
+          cmake -S consumer -B consumer/build -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_PREFIX_PATH="$PWD/install"
+          cmake --build consumer/build --config Release
+          $env:PATH = "$PWD/install/bin;$env:PATH"
+          & consumer/build/Release/consumer.exe tests/data/ci/image/jxl_lossless_32x24.jxl

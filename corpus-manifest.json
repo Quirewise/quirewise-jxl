@@ -1,0 +1,26 @@
+{
+ "schema_version": "1.0",
+ "description": "Quirewise corpus owned by quirewise-jxl.",
+ "entries": [
+  {
+   "id": "jxl-lossless-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "b1bf2e31ad57be4316e6a29a9efe9339c4ad84441821a6444a38e11f994696a7",
+   "size": 805,
+   "format": "jxl",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "JXL reader: 32x24 lossless modular image decoded by the in-tree JPEG XL decoder",
+   "path": "tests/data/ci/image/jxl_lossless_32x24.jxl",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "png"
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,126 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  QWJXL_VERSION: 0.9.0
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: linux-x64
+          - os: macos-15-intel
+            name: macos-x64
+          - os: windows-latest
+            name: win-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install build tools (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - name: Install build tools (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Configure and test static package
+        shell: bash
+        run: |
+          cmake -S . -B build-static -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DQUIREWISE_JXL_BUILD_SHARED=OFF \
+            -DBUILD_TESTING=ON
+          cmake --build build-static
+          ctest --test-dir build-static --output-on-failure
+
+      - name: Configure and test shared package
+        shell: bash
+        run: |
+          cmake -S . -B build-shared -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DQUIREWISE_JXL_BUILD_SHARED=ON \
+            -DBUILD_TESTING=ON
+          cmake --build build-shared
+          ctest --test-dir build-shared --output-on-failure
+
+      - name: Stage packages (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          mkdir -p pkg artifacts
+          cmake --install build-static --prefix "pkg/quirewise-jxl-${QWJXL_VERSION}-${{ matrix.name }}-static"
+          cmake --install build-shared --prefix "pkg/quirewise-jxl-${QWJXL_VERSION}-${{ matrix.name }}-shared"
+          tar -czf "artifacts/quirewise-jxl-${QWJXL_VERSION}-${{ matrix.name }}-static.tar.gz" \
+            -C pkg "quirewise-jxl-${QWJXL_VERSION}-${{ matrix.name }}-static"
+          tar -czf "artifacts/quirewise-jxl-${QWJXL_VERSION}-${{ matrix.name }}-shared.tar.gz" \
+            -C pkg "quirewise-jxl-${QWJXL_VERSION}-${{ matrix.name }}-shared"
+
+      - name: Stage packages (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path pkg, artifacts | Out-Null
+          cmake --install build-static --config Release --prefix "pkg/quirewise-jxl-$env:QWJXL_VERSION-${{ matrix.name }}-static"
+          cmake --install build-shared --config Release --prefix "pkg/quirewise-jxl-$env:QWJXL_VERSION-${{ matrix.name }}-shared"
+          Compress-Archive -Path "pkg/quirewise-jxl-$env:QWJXL_VERSION-${{ matrix.name }}-static" `
+            -DestinationPath "artifacts/quirewise-jxl-$env:QWJXL_VERSION-${{ matrix.name }}-static.zip"
+          Compress-Archive -Path "pkg/quirewise-jxl-$env:QWJXL_VERSION-${{ matrix.name }}-shared" `
+            -DestinationPath "artifacts/quirewise-jxl-$env:QWJXL_VERSION-${{ matrix.name }}-shared.zip"
+
+      - name: Upload archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: qwjxl-${{ matrix.name }}
+          path: artifacts/*
+          if-no-files-found: error
+
+  checksums:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download archives
+        uses: actions/download-artifact@v4
+        with:
+          pattern: qwjxl-*
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS
+        run: |
+          python scripts/make_sha256sums.py dist
+          python scripts/make_sha256sums.py --verify dist
+          cat dist/SHA256SUMS
+
+      - name: Upload checksum manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: qwjxl-SHA256SUMS
+          path: dist/SHA256SUMS
+          if-no-files-found: error
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
