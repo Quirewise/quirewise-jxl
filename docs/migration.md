@@ -2,7 +2,7 @@
 
 The decoder was migrated from the JPEG XL implementation that lived in
 `quirewise-image` under `src/v03/image/src/formats/image/` (7 C files, 6
-headers, MIT, Quirewise contributors). No external project source, library,
+headers, Apache-2.0, Quirewise contributors). No external project source, library,
 port or generated table was introduced. The encoder and the container
 reader/writer support are new first-party code in this repository.
 

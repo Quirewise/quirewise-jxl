@@ -207,7 +207,7 @@ output.
 
 ## Licence and provenance
 
-MIT. See [LICENSE](LICENSE), [SECURITY.md](SECURITY.md) and
+Apache-2.0. See [LICENSE](LICENSE), [SECURITY.md](SECURITY.md) and
 [DEPENDENCIES.md](DEPENDENCIES.md).
 
 The decoder is a first-party migration of the in-tree Quirewise JPEG XL
